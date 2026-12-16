@@ -1,4 +1,4 @@
-/* realm.js — 水墨诗境 */
+/* realm.js — 水墨诗境、意象反馈与诗意卡 */
 (function (global) {
   'use strict';
 
@@ -15,25 +15,51 @@
 
   function shell(inner) {
     overlay.innerHTML = '<div class="realm-scroll">' + inner + '</div>';
+    overlay.scrollTop = 0;
   }
 
   function header(r) {
+    var place = Data.place(r.place) || {};
     return '' +
+      (r.art ? '<div class="realm-art"><img src="' + U.esc(r.art) + '" alt="' + U.esc(r.name + '国风意境') + '">' +
+        '<span class="realm-art-caption">' + U.esc((place.tang || '') + ' · 一境一画') + '</span></div>' : '') +
       '<div class="realm-kicker">诗 境 · ' + U.esc(r.type) + '</div>' +
       '<h2 class="realm-title">' + U.esc(r.name) + '</h2>' +
-      '<div class="realm-type">' + U.esc(r.entry || '驻足') + '　·　' + U.esc((Data.place(r.place) || {}).tang || '') + '</div>' +
+      '<div class="realm-type">' + U.esc(r.entry || '驻足') + '　·　' + U.esc(place.tang || '') + '</div>' +
       '<p class="realm-scene">' + U.esc(r.scene || '') + '</p>' +
       '<div class="realm-lines">' + (r.lines || []).map(function (l) {
         return '<div class="realm-line">' + U.esc(l) + '</div>';
       }).join('') + '</div>';
   }
 
+  function selectedCard() {
+    return (cur.cards || []).filter(function (c) { return c.id === picked; })[0] || cur.cards[0];
+  }
+
+  function feedbackOptions(card) {
+    var r = cur;
+    var place = Data.place(r.place) || {};
+    return {
+      kicker: '意象选择 · ' + r.type,
+      title: card.name + ' · 意象浮现',
+      subtitle: r.name + ' · ' + (place.tang || ''),
+      verse: r.lines,
+      text: card.text,
+      image: r.art,
+      accent: card.color || '#9c3b30',
+      sound: card.sound || 'pluck',
+      glyph: card.name,
+      filename: r.name + '-' + card.name,
+      continueText: '带着它前行'
+    };
+  }
+
   function stepPick() {
     var r = cur;
     shell(header(r) +
-      '<p class="realm-prompt">水面上浮起几张意象。你伸手，取一张。</p>' +
+      '<p class="realm-prompt">' + U.esc(r.prompt || '山川风物在眼前凝聚。择一枚意象，叩响诗境。') + '</p>' +
       '<div class="realm-cards">' + (r.cards || []).map(function (c) {
-        return '<button class="realm-card" data-card="' + c.id + '">' +
+        return '<button class="realm-card" data-card="' + c.id + '" style="--card-accent:' + U.esc(c.color || '#9c3b30') + '">' +
           '<span class="rc-char">' + U.esc(c.name) + '</span>' +
           '<span class="rc-say">' + U.esc(c.text || '') + '</span>' +
           '</button>';
@@ -43,9 +69,11 @@
     U.$$('.realm-card', overlay).forEach(function (b) {
       b.addEventListener('click', function () {
         picked = b.dataset.card;
+        U.$$('.realm-card', overlay).forEach(function (x) { x.disabled = true; });
         b.classList.add('picked');
-        Audio.play('pluck');
-        setTimeout(stepTalk, 260);
+        var opts = feedbackOptions(selectedCard());
+        opts.onContinue = stepTalk;
+        Feedback.show(opts);
       });
     });
     var leave = U.$('#realmLeave');
@@ -57,7 +85,7 @@
     var lines = (r.dialogue || []).filter(function (d) {
       return !d.card || d.card === picked || d.card === '*';
     });
-    var card = (r.cards || []).filter(function (c) { return c.id === picked; })[0];
+    var card = selectedCard();
     var echo = State.has('realm', r.id);
     shell(header(r) +
       '<div class="realm-dialogue">' +
@@ -69,7 +97,7 @@
           '<span class="what">' + U.esc(d.say || '') + '</span></div>';
       }).join('') +
       (card ? '<div class="realm-say" style="animation-delay:.2s"><span class="who">你</span>' +
-        '<span class="what">你把「' + U.esc(card.name) + '」放在水面上。' + U.esc(card.text || '') + '</span></div>' : '') +
+        '<span class="what">你把「' + U.esc(card.name) + '」引入此景。' + U.esc(card.text || '') + '</span></div>' : '') +
       '</div>' +
       '<div class="realm-foot"><button class="btn primary" id="realmDone">' +
       (echo ? '谢过诗魂' : '接住这一句') + '</button></div>');
@@ -82,6 +110,8 @@
     var reward = r.reward || {};
     var poem = reward.poem ? Data.poem(reward.poem) : null;
     var notes = [];
+    var card = selectedCard();
+    var opts = feedbackOptions(card);
 
     if (!already) {
       State.collect('realm', r.id);
@@ -89,11 +119,23 @@
       if (reward.soul) State.collect('soul', reward.soul);
       notes = State.apply(reward.stats || {});
       if (reward.item) State.collect('item', reward.item);
-      Audio.play('reward');
-    } else {
-      Audio.play('chime');
     }
+    State.save(State.lastSlot());
 
+    opts.kicker = already ? '旧境重游 · 诗意依旧' : '诗境完成 · ' + (reward.soul || '诗心');
+    opts.title = already ? '再会 · ' + r.name : '收得 · ' + (reward.soul || '诗心');
+    opts.verse = poem ? poem.text.split('。').slice(0, 2).filter(Boolean).join('。') + '。' : r.lines;
+    opts.text = already ? (r.echo || '诗魂笑而不语，只把旧景重新展开。') :
+      '《' + (poem ? poem.title : r.name) + '》已收入诗囊。' + (notes.length ? '　' + notes.join('，') + '。' : '');
+    opts.sound = already ? 'chime' : 'reward';
+    opts.continueText = '收好诗意';
+    opts.onContinue = function () { renderReward(already, poem, notes, opts); };
+    Feedback.show(opts);
+  }
+
+  function renderReward(already, poem, notes, cardOptions) {
+    var r = cur;
+    var reward = r.reward || {};
     shell(header(r) +
       '<div class="realm-reward">' +
       (already
@@ -107,6 +149,7 @@
         '<span class="what">' + U.esc(poem.text.split('。')[0] + '。') + '</span></div></div>' : '') +
       '<div class="realm-foot">' +
       '<button class="btn ghost" id="realmAgain">再看一眼</button>' +
+      '<button class="btn ghost" id="realmExport">导出诗意卡</button>' +
       '<button class="btn primary" id="realmOut">出景</button>' +
       '</div>');
 
@@ -116,12 +159,16 @@
       if (global.Book && Data.page(State.get().pageId)) Book.updateStatus();
     });
     U.$('#realmAgain').addEventListener('click', stepTalk);
+    U.$('#realmExport').addEventListener('click', function () {
+      Feedback.download(cardOptions).catch(function () {});
+    });
   }
 
   R.enter = function (id) {
     var r = Data.realm(id);
     if (!r) { U.toast('此处无诗境'); return; }
     cur = r; picked = null;
+    Data.encounterPeople('realm', id);
     if (!overlay) overlay = U.$('#realmOverlay');
     overlay.hidden = false;
     overlay.scrollTop = 0;
