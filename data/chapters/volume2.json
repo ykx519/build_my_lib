@@ -258,7 +258,7 @@
             "gushi": "杜甫《丽人行》写三月三日曲江之游，「蹙金孔雀银麒麟」，正是此景。"
           },
           "realm": "realm_jianqi",
-          "sidequests": ["xueqiu", "xiaoling"],
+          "sidequests": ["xiaoling"],
           "next": "v2c2p6"
         },
         {

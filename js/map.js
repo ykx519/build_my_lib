@@ -1,11 +1,11 @@
-/* map.js — 唐舆图（底图 + 红点详解）与土地公 */
+/* map.js — 唐舆图（底图 + 地名印章详解）与土地公 */
 (function (global) {
   'use strict';
 
   var M = {};
   var selected = null;
 
-  /* 底图：1600 × 983。点位优先取实测像素，新增地点可由 places.map 归一化坐标兜底。 */
+  /* 底图：1600 × 983。点位以实测像素为基准，拥挤地区为印章留出间距。 */
   var PLATE = { w: 1600, h: 983, src: 'assets/map/tang-map.jpg?v=3' };
 
   var PINS = {
@@ -15,37 +15,37 @@
     liangzhou: [782, 293],
     qinzhou: [884, 413],
     changan: [973, 422],
-    huashan: [1010, 405],
-    huanghe: [1046, 376],
-    luoyang: [1069, 412],
-    taiyuan: [1010, 307],
+    huashan: [1026, 405],
+    huanghe: [1046, 352],
+    luoyang: [1077, 412],
+    taiyuan: [1010, 299],
     youzhou: [1240, 218],
     liangsong: [1157, 419],
-    liangshan: [1170, 372],
-    rencheng: [1185, 407],
-    taishan: [1197, 357],
-    sizhou: [1198, 432],
+    liangshan: [1170, 364],
+    rencheng: [1209, 415],
+    taishan: [1221, 357],
+    sizhou: [1206, 464],
     yangzhou: [1261, 486],
-    jinling: [1244, 497],
-    xuancheng: [1243, 533],
-    dangtu: [1236, 512],
-    hangzhou: [1250, 570],
-    shimen: [1272, 636],
-    lushan: [1167, 577],
-    jiangxia: [1120, 544],
-    yueyang: [1088, 583],
+    jinling: [1212, 513],
+    xuancheng: [1267, 541],
+    dangtu: [1212, 568],
+    hangzhou: [1266, 594],
+    shimen: [1272, 644],
+    lushan: [1159, 577],
+    jiangxia: [1104, 544],
+    yueyang: [1088, 599],
     taoyuan: [1022, 608],
-    xiangjiang: [1083, 618],
+    xiangjiang: [1083, 650],
     kuizhou: [988, 530],
     chengdu: [839, 545],
-    jiangyou: [857, 506],
-    jiange: [818, 488],
-    jingmen: [1062, 530],
-    anlu: [1103, 522],
-    yuezhong: [1293, 563]
+    jiangyou: [857, 490],
+    jiange: [802, 488],
+    jingmen: [1054, 530],
+    anlu: [1103, 490],
+    yuezhong: [1317, 563]
   };
 
-  var MAP_LABEL = { jiangyou: '江油', rencheng: '任城' };
+  var MAP_LABEL = { jiangyou: '江油', jingmen: '峡州', rencheng: '任城' };
 
   function placeById(id) { return Data.place(id); }
   function isVisited(id) { return State.get().places.indexOf(id) >= 0; }
@@ -83,7 +83,7 @@
       '</dl>';
   }
 
-  /* 红点详解 */
+  /* 地名印章详解 */
   function placeDetail(p) {
     var visited = isVisited(p.id);
     var realms = Data.realmsOfPlace(p.id);
@@ -131,8 +131,8 @@
       side.innerHTML = '<h3>土地公 · 阿土</h3>' +
         '<p class="ms-sub">拄杖，背罗盘，爱喝一口，怕李白劝酒。</p>' +
         '<p>「啪——嚏！」白胡子老头从土里冒出来，先是一张舆图拍在你面前，' +
-        '「图上红点，点一个，老朽就从那地方钻出来给你讲。没亮的地方，得自己走过去。」</p>' +
-        '<p class="hint">已行 ' + State.get().places.length + ' / ' + Data.places.length + ' 处。点图上红点，听古今地名。</p>' +
+        '「图上印章，点一个，老朽就从那地方钻出来给你讲。颜色淡的地方，得自己走过去。」</p>' +
+        '<p class="hint">已行 ' + State.get().places.length + ' / ' + Data.places.length + ' 处。点图上印章，听古今地名。</p>' +
         '<div class="ms-actions">' +
         '  <button class="btn ghost small" id="sideGame">舆图考校</button>' +
         '  <button class="btn ghost small" id="sideTalk">唠两句</button>' +
@@ -164,7 +164,7 @@
       '<button class="btn ghost small" data-go="' + p.id + '">走到这里</button>' +
       '<button class="btn ghost small" data-games="1">考校舆图</button>' +
       '</div>' +
-      '<p class="hint" style="margin-top:10px">' + (visited ? '此处已行。' : '此处尚未走到，图上为空心点。') + '</p>';
+      '<p class="hint" style="margin-top:10px">' + (visited ? '此处已行。' : '此处尚未走到，图上为淡色印章。') + '</p>';
 
     U.$$('#mapSide [data-detail]').forEach(function (b) {
       b.addEventListener('click', function () { placeDetail(placeById(b.dataset.detail)); });
@@ -199,16 +199,16 @@
     var visited = isVisited(p.id);
     var hasRealm = Data.realmsOfPlace(p.id).length > 0;
     var hasSidequest = Data.sidequestsOfPlace(p.id).length > 0;
-    var xy = pinXY(p.id);
-    var left = xy[0] / PLATE.w > 0.79;
-    var label = p.tang + ' · 今 ' + p.modern + (hasSidequest ? ' · 有支线' : '');
-    return '<button type="button" class="map-dot' + (visited ? '' : ' upcoming') + (hasRealm ? ' realm' : '') +
-      (hasSidequest ? ' sidequest' : '') + (selected === p.id ? ' sel' : '') + (left ? ' left' : '') +
+    var features = [];
+    if (hasRealm) features.push('可入诗境');
+    if (hasSidequest) features.push('有支线');
+    var label = p.tang + ' · 今 ' + p.modern + (features.length ? ' · ' + features.join(' · ') : '');
+    return '<button type="button" class="map-dot' + (visited ? '' : ' upcoming') + (selected === p.id ? ' sel' : '') +
       '" data-place="' + p.id + '" style="' + style + '"' +
       ' title="' + U.esc(label) + '" aria-label="' + U.esc(label) + '">' +
-      '<span class="map-dot-core"></span>' +
+      '<span class="map-dot-core" aria-hidden="true">' +
       '<span class="map-dot-label">' + U.esc(MAP_LABEL[p.id] || p.tang) + '</span>' +
-      '</button>';
+      '</span></button>';
   }
 
   M.render = function () {

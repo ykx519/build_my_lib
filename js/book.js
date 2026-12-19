@@ -244,29 +244,31 @@
     var branches = Data.branchesOfPage(pg.id);
     branches.forEach(function (b, i) { el.choices.appendChild(branchEl(b, i)); });
 
-    if (pg.realm) {
-      var r = Data.realm(pg.realm);
-      if (r) {
-        var done = State.has('realm', pg.realm);
-        var rb = U.el('button', 'choice', '<span class="c-idx">境</span><span class="c-text">' +
-          (done ? '再入诗境 · ' : '入诗境 · ') + U.esc(r.name) + '</span>' +
-          '<span class="c-cond">' + U.esc(r.type) + '</span>');
-        rb.type = 'button';
-        rb.addEventListener('click', function () { global.Realm.enter(r.id); });
-        el.choices.appendChild(rb);
-      }
+    var realmIds = (pg.realms || []).slice();
+    var sidequestIds = (pg.sidequests || []).slice();
+    if (pg.realm && realmIds.indexOf(pg.realm) < 0) realmIds.push(pg.realm);
+    if (pg.next === '#end') {
+      Data.realmsOfPlace(ch.place).forEach(function (r) {
+        if (realmIds.indexOf(r.id) < 0) realmIds.push(r.id);
+      });
+      Data.sidequestsOfPlace(ch.place).forEach(function (s) {
+        if (sidequestIds.indexOf(s.id) < 0) sidequestIds.push(s.id);
+      });
     }
 
-    if (pg.next === '#end' && !branches.length) {
-      var isFinal = !Data.nextChapter(ch.id);
-      var endBtn = U.el('button', 'choice', '<span class="c-idx">终</span><span class="c-text">' +
-        (isFinal ? '合上这一卷' : '本章终') + '</span>');
-      endBtn.type = 'button';
-      endBtn.addEventListener('click', function () { B.chapterEnd(); });
-      el.choices.appendChild(endBtn);
-    }
+    realmIds.forEach(function (realmId) {
+      var r = Data.realm(realmId);
+      if (!r) return;
+      var done = State.has('realm', realmId);
+      var rb = U.el('button', 'choice', '<span class="c-idx">境</span><span class="c-text">' +
+        (done ? '再入诗境 · ' : '入诗境 · ') + U.esc(r.name) + '</span>' +
+        '<span class="c-cond">' + U.esc(r.type) + '</span>');
+      rb.type = 'button';
+      rb.addEventListener('click', function () { global.Realm.enter(r.id); });
+      el.choices.appendChild(rb);
+    });
 
-    (pg.sidequests || []).forEach(function (sqId) {
+    sidequestIds.forEach(function (sqId) {
       var sq = Data.sidequest(sqId);
       if (!sq) return;
       var done = State.get().flags[sq.flag];
@@ -277,6 +279,15 @@
       sb.addEventListener('click', function () { global.Tools.openSidequest(sqId); });
       el.choices.appendChild(sb);
     });
+
+    if (pg.next === '#end' && !branches.length) {
+      var isFinal = !Data.nextChapter(ch.id);
+      var endBtn = U.el('button', 'choice', '<span class="c-idx">终</span><span class="c-text">' +
+        (isFinal ? '合上这一卷' : '继续主线') + '</span>');
+      endBtn.type = 'button';
+      endBtn.addEventListener('click', function () { B.chapterEnd(); });
+      el.choices.appendChild(endBtn);
+    }
 
     el.indicator.textContent = (idx + 1) + ' / ' + (ch.pages || []).length;
     el.pageNoL.textContent = '卷之 ' + (ch.volume || '');
